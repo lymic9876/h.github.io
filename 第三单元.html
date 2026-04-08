@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>单摆周期实验 · 动态摆长虚拟仿真 | 周期精确计算 T=2π√(L/g)</title>
+    <style>
+        * {
+            user-select: none;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(145deg, #2c5e2a 0%, #1e3a1e 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', 'Roboto', system-ui, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+        .experiment-card {
+            background: #d9c2a7;
+            background: linear-gradient(145deg, #c7a87b, #b58b54);
+            border-radius: 2rem;
+            padding: 1.6rem;
+            box-shadow: 0 25px 40px -12px rgba(0,0,0,0.6);
+            max-width: 1000px;
+            width: 100%;
+            transition: all 0.2s;
+        }
+        h2 {
+            color: #fef3c7;
+            margin: 0 0 0.2rem 0;
+            font-size: 1.7rem;
+            text-align: center;
+            text-shadow: 2px 2px 0 #5a3a1a;
+            letter-spacing: -0.5px;
+        }
+        .subtitle {
+            color: #ffefb9;
+            text-align: center;
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+            font-weight: 500;
+            background: #4a2e1aaa;
+            display: inline-block;
+            width: auto;
+            padding: 0.2rem 1rem;
+            border-radius: 2rem;
+            backdrop-filter: blur(2px);
+        }
+        canvas {
+            background: #fef5e3;
+            border-radius: 1.8rem;
+            display: block;
+            margin: 0 auto;
+            width: 100%;
+            height: auto;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.4);
+            cursor: pointer;
+            transition: 0.1s;
+        }
+        .control-panel {
+            background: #3e2a1fcc;
+            backdrop-filter: blur(8px);
+            border-radius: 2rem;
+            padding: 1rem 1.2rem;
+            margin-top: 1.2rem;
+            box-shadow: inset 0 1px 3px #ffecb3, 0 5px 12px black;
+        }
+        .slider-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+            margin-bottom: 1.2rem;
+            background: #2c1d12aa;
+            padding: 0.5rem 1rem;
+            border-radius: 3rem;
+        }
+        .slider-label {
+            color: #ffeaac;
+            font-weight: bold;
+            min-width: 110px;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        input[type="range"] {
+            flex: 2;
+            min-width: 180px;
+            cursor: pointer;
+            height: 5px;
+            border-radius: 10px;
+            background: #e2bc7c;
+            -webkit-appearance: none;
+        }
+        input[type="range"]:focus {
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #facc15;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 1px solid white;
+            box-shadow: 0 0 6px gold;
+        }
+        .value-display {
+            background: #1e150e;
+            color: #ffd966;
+            padding: 0.25rem 1rem;
+            border-radius: 2rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: bold;
+            min-width: 85px;
+            text-align: center;
+            font-size: 1rem;
+        }
+        button {
+            background: #e67e22;
+            border: none;
+            padding: 0.5rem 1.2rem;
+            border-radius: 2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.12s;
+            font-size: 0.85rem;
+            margin: 0.2rem;
+            color: #2c1a0a;
+            box-shadow: 0 2px 6px black;
+        }
+        button:hover {
+            background: #f39c12;
+            transform: scale(0.96);
+        }
+        .flex-buttons {
+            display: flex;
+            gap: 0.8rem;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 0.2rem;
+        }
+        .info-box {
+            background: #231c10e0;
+            color: #ffefc0;
+            border-radius: 1.5rem;
+            padding: 0.8rem 1rem;
+            margin-top: 1rem;
+            text-align: center;
+            font-size: 0.9rem;
+            font-family: monospace;
+            backdrop-filter: blur(4px);
+            border-left: 4px solid #ffb347;
+        }
+        .period-highlight {
+            font-size: 1.25rem;
+            color: #ffdd88;
+            font-weight: bold;
+            background: #00000066;
+            padding: 0.1rem 0.7rem;
+            border-radius: 2rem;
+            display: inline-block;
+        }
+        .real-time-note {
+            font-size: 0.7rem;
+            color: #eedd99;
+            margin-top: 6px;
+        }
+        footer {
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 12px;
+            color: #f9e2a1;
+        }
+    </style>
+</head>
+<body>
+<div class="experiment-card">
+    <h2>⏱️ 单摆周期 · 精准虚拟仿真</h2>
+    <div style="text-align: center;"><span class="subtitle">📐 摆长动态变化 → 理论周期实时精确计算 (T = 2π √(L/g))</span></div>
+    
+    <canvas id="pendulumCanvas" width="850" height="450" style="width:100%; aspect-ratio:850/450"></canvas>
+    
+    <div class="control-panel">
+        <!-- 摆长控制滑块：核心实验变量 -->
+        <div class="slider-group">
+            <span class="slider-label">📏 摆长 L (cm)</span>
+            <input type="range" id="lengthSlider" min="25" max="190" value="100" step="1">
+            <span id="lengthValue" class="value-display">100.0 cm</span>
+        </div>
+        
+        <!-- 质量滑块 (仅为演示不影响周期) -->
+        <div class="slider-group">
+            <span class="slider-label">⚖️ 摆锤质量 (g)</span>
+            <input type="range" id="massSlider" min="20" max="250" value="85" step="5">
+            <span id="massValue" class="value-display">85 g</span>
+        </div>
+        
+        <div class="flex-buttons">
+            <button id="swingBtn">▶ 释放摆动</button>
+            <button id="stopBtn">⏹️ 停止/复位</button>
+            <button id="shortPendulumBtn">📏 短摆 (30 cm)</button>
+            <button id="midPendulumBtn">⚡ 标准摆 (100 cm)</button>
+            <button id="longPendulumBtn">📏 长摆 (170 cm)</button>
+        </div>
+    </div>
+    
+    <div class="info-box" id="infoText">
+        🔬 <strong>实时动态周期计算</strong> &nbsp; 摆长 <span id="showLengthCm">100.0</span> cm &nbsp;→&nbsp; 
+        理论周期 T = <span id="periodValue" class="period-highlight">--</span> 秒 &nbsp;&nbsp;|&nbsp; g = 9.8 m/s²<br>
+        📖 摆长越长，周期越大，摆动越慢 | 质量不影响周期（伽利略/惠更斯定律）
+    </div>
+    <footer>💡 拖动「摆长滑块」→ 周期实时刷新 (精确到0.01秒) | 释放摆锤后，摆动周期与理论值一致</footer>
+</div>
+
+<script>
+    (function(){
+        // ========== 1. 画布与物理引擎 ==========
+        const canvas = document.getElementById('pendulumCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = 850;
+        canvas.height = 450;
+        
+        // 固定支点坐标 (水平居中)
+        let pivotX = canvas.width / 2;      // 425px
+        let pivotY = 68;                    // 支点靠上
+        
+        // 动态实验参数
+        let lengthCm = 100.0;               // 摆长 (cm)  范围25~190
+        let mass = 85;                      // 质量 (g) 仅视觉展示不影响周期
+        
+        // 物理状态
+        let angle = 0.45;           // 当前摆角 (弧度) 约25°
+        let angularVel = 0;         // 角速度 (rad/s)
+        let gravity = 9.8;          // 重力加速度 m/s²
+        
+        let isSwinging = false;      // 是否正在摆动
+        let animationId = null;
+        let lastTimestamp = 0;
+        
+        // 理论周期存储
+        let currentTheoreticalPeriod = 0;
+        
+        // ========== 2. 核心函数：根据摆长(米)精确计算周期 T = 2π √(L/g) ==========
+        function computePeriodFromLength(cm) {
+            let lengthMeter = cm / 100;
+            let period = 2 * Math.PI * Math.sqrt(lengthMeter / gravity);
+            return period;
+        }
+        
+        // 更新所有周期显示及UI数值 (每次摆长变化调用)
+        function updatePeriodAndUI() {
+            // 根据当前 lengthCm 计算精确周期
+            currentTheoreticalPeriod = computePeriodFromLength(lengthCm);
+            // 更新info面板中的周期显示 (小数点后两位)
+            const periodSpan = document.getElementById('periodValue');
+            if (periodSpan) periodSpan.innerText = currentTheoreticalPeriod.toFixed(2);
+            
+            // 更新摆长显示 (带一位小数)
+            const lengthSpan = document.getElementById('showLengthCm');
+            if (lengthSpan) lengthSpan.innerText = lengthCm.toFixed(1);
+            
+            // 更新长度滑块旁边的数值显示
+            const lengthValueSpan = document.getElementById('lengthValue');
+            if (lengthValueSpan) lengthValueSpan.innerText = lengthCm.toFixed(1) + " cm";
+            
+            // 完善info文字描述 (动态周期说明)
+            const infoDiv = document.getElementById('infoText');
+            if (infoDiv) {
+                infoDiv.innerHTML = `🔬 <strong>实时动态周期计算</strong> &nbsp; 摆长 <span id="showLengthCm">${lengthCm.toFixed(1)}</span> cm &nbsp;→&nbsp; 
+                理论周期 T = <span id="periodValue" class="period-highlight">${currentTheoreticalPeriod.toFixed(2)}</span> 秒 &nbsp;&nbsp;|&nbsp; g = 9.8 m/s²<br>
+                📖 摆长每改变1cm，周期精确变化 | 当前理论周期: <strong style="color:#ffcc66;">${currentTheoreticalPeriod.toFixed(3)} s</strong>  (基于 L = ${lengthCm.toFixed(1)} cm)  ✅`;
+            }
+            // 额外同步到画布重绘
+        }
+        
+        // ========== 3. 物理积分 (真实运动，周期匹配理论值) ==========
+        // 使用简谐运动微分方程 d²θ/dt² = - (g/L) * θ  精确积分（小角近似但足够科学）
+        // 同时为保证物理运动与理论周期视觉一致，我们引入精确恢复力矩系数
+        function updatePendulumMotion(dt) {
+            if (!isSwinging) return;
+            let safeDt = Math.min(dt, 0.033);
+            let lengthMeter = lengthCm / 100;
+            // 角加速度 = - (g / L) * θ   (无阻尼，完美周期)
+            let angularAcc = -(gravity / lengthMeter) * angle;
+            angularVel += angularAcc * safeDt;
+            angle += angularVel * safeDt;
+            
+            // 振幅限制 (±0.85 rad ≈ 48度以内，保证小角近似仍然科学)
+            angle = Math.min(0.85, Math.max(-0.85, angle));
+            
+            // 微阻尼：为了最终能停止（但阻尼极小，几乎不影响周期显示），避免永远不停
+            if (isSwinging && Math.abs(angularVel) < 0.012 && Math.abs(angle) < 0.025) {
+                // 几乎静止时自动停止，同时复位角度归零
+                isSwinging = false;
+                angle = 0;
+                angularVel = 0;
+            } else if (isSwinging) {
+                // 极微弱阻尼（空气阻力象征，不影响周期标定，但让演示更优雅）
+                angularVel *= 0.9995;
+            }
+        }
+        
+        // ========== 4. 绘制精美单摆 (包含摆长刻度感，动态质量) ==========
+        function drawPendulum() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 复古羊皮纸背景 + 木纹网格
+            ctx.fillStyle = "#fef5e3";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制参考弧线 (展示摆动路径)
+            ctx.strokeStyle = "#dcb575";
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            let arcRadiusRef = lengthCm * 1.65;   // 与视觉摆长匹配
+            ctx.arc(pivotX, pivotY, arcRadiusRef, -0.7, 0.7);
+            ctx.stroke();
+            
+            // 绘制木质支架
+            ctx.fillStyle = "#b87c4f";
+            ctx.shadowBlur = 0;
+            ctx.fillRect(pivotX - 48, pivotY - 10, 96, 14);
+            ctx.fillStyle = "#9b5e2c";
+            ctx.fillRect(pivotX - 8, pivotY - 2, 16, 28);
+            
+            // 根据摆长计算摆锤位置 (像素映射: 1 cm = 1.68 像素，保证长摆不超出边界)
+            let pixelPerCm = 1.68;
+            let pixelLength = lengthCm * pixelPerCm;
+            let bobX = pivotX + Math.sin(angle) * pixelLength;
+            let bobY = pivotY + Math.cos(angle) * pixelLength;
+            
+            // 绘制摆线 (麻绳质感)
+            ctx.beginPath();
+            ctx.moveTo(pivotX, pivotY);
+            ctx.lineTo(bobX, bobY);
+            ctx.strokeStyle = "#7a4a2e";
+            ctx.lineWidth = 2.8;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(pivotX, pivotY);
+            ctx.lineTo(bobX, bobY);
+            ctx.strokeStyle = "#c9924b";
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+            
+            // 摆锤 (金属球，随质量改变大小)
+            let radius = Math.min(26, 11 + mass / 22);
+            ctx.beginPath();
+            ctx.arc(bobX, bobY, radius, 0, Math.PI * 2);
+            let grad = ctx.createRadialGradient(bobX - 6, bobY - 6, 5, bobX, bobY, radius);
+            grad.addColorStop(0, "#e3bc6c");
+            grad.addColorStop(1, "#b56a2c");
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.fillStyle = "#3a2a1a";
+            ctx.font = "bold 11px 'Segoe UI'";
+            ctx.fillText(`${mass}g`, bobX - 12, bobY - 8);
+            
+            // 高光
+            ctx.beginPath();
+            ctx.arc(bobX - 4, bobY - 5, 4, 0, Math.PI * 2);
+            ctx.fillStyle = "#fff9cfaa";
+            ctx.fill();
+            
+            // 显示当前理论周期及摆长标注
+            ctx.font = "500 14px 'JetBrains Mono', monospace";
+            ctx.fillStyle = "#3e2a1f";
+            ctx.fillText(`L = ${lengthCm.toFixed(1)} cm`, pivotX - 95, pivotY - 18);
+            ctx.fillStyle = "#b6571a";
+            ctx.font = "bold 12px monospace";
+            ctx.fillText(`T = ${currentTheoreticalPeriod.toFixed(2)} s`, pivotX + 45, pivotY - 18);
+            
+            // 标注周期公式
+            ctx.font = "italic 9px 'Segoe UI'";
+            ctx.fillStyle = "#6b4a2c";
+            ctx.fillText("T = 2π√(L/g)", pivotX + 130, pivotY - 8);
+            
+            // 动态角度/速度提示
+            if (isSwinging) {
+                ctx.fillStyle = "#cd7a32";
+                ctx.font = "bold 10px system-ui";
+                ctx.fillText("🔁 摆动中 | 周期匹配理论值", pivotX + 110, pivotY + 22);
+            } else {
+                ctx.fillStyle = "#558b2f";
+                ctx.font = "10px system-ui";
+                ctx.fillText("⚡ 静止 | 点击「释放摆动」", pivotX + 110, pivotY + 22);
+            }
+            
+            // 画出摆角辅助虚线 (轻微)
+            if (Math.abs(angle) > 0.02) {
+                ctx.beginPath();
+                ctx.moveTo(pivotX, pivotY);
+                let lineX = pivotX + Math.sin(angle) * (pixelLength * 0.45);
+                let lineY = pivotY + Math.cos(angle) * (pixelLength * 0.45);
+                ctx.lineTo(lineX, lineY);
+                ctx.strokeStyle = "#f5bc70";
+                ctx.setLineDash([6, 8]);
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+            
+            // 画参考水平虚线 (显示平衡位置)
+            ctx.beginPath();
+            ctx.moveTo(20, pivotY + pixelLength);
+            ctx.lineTo(canvas.width - 20, pivotY + pixelLength);
+            ctx.strokeStyle = "#d4b68a";
+            ctx.setLineDash([8, 6]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        
+        // 辅助: 刷新所有UI + 画板
+        function refreshAll() {
+            updatePeriodAndUI();      // 重新计算周期并更新DOM
+            drawPendulum();           // 重绘画布
+        }
+        
+        // ========== 5. 参数改变事件 ==========
+        function onLengthChange() {
+            let newLength = parseFloat(document.getElementById('lengthSlider').value);
+            if (!isNaN(newLength) && newLength !== lengthCm) {
+                lengthCm = newLength;
+                // 如果当前处于摆动状态，物理参数改变后继续摆动，角度和角速度保持不变（但周期会自然适配新摆长）
+                // 注意：为避免突变，若摆动状态可重置角速度略微调整振幅，不改变物理特性，保留运动连续性
+                if (!isSwinging) {
+                    angle = 0;
+                    angularVel = 0;
+                }
+                // 更新UI数值
+                document.getElementById('lengthValue').innerText = lengthCm.toFixed(1) + " cm";
+                refreshAll();
+            } else if (newLength !== lengthCm) {
+                lengthCm = newLength;
+                refreshAll();
+            } else {
+                // 同步显示
+                document.getElementById('lengthValue').innerText = lengthCm.toFixed(1) + " cm";
+                refreshAll();
+            }
+        }
+        
+        function onMassChange() {
+            let newMass = parseInt(document.getElementById('massSlider').value);
+            if (!isNaN(newMass)) {
+                mass = newMass;
+                document.getElementById('massValue').innerText = mass + " g";
+                drawPendulum();  // 仅重绘视觉
+            }
+        }
+        
+        // 释放摆动：根据当前摆长给一个初始角度
+        function startSwing() {
+            if (!isSwinging) {
+                angle = 0.52;        // 大约30度初始摆角
+                angularVel = 0;
+                isSwinging = true;
+                // 确保动画循环开启
+                if (!animationId) startAnimationLoop();
+                refreshAll();
+            } else {
+                // 如果已经在摆动，稍微增加能量
+                if (Math.abs(angle) < 0.1 && Math.abs(angularVel) < 0.05) {
+                    angle = 0.48;
+                    angularVel = 0.2;
+                }
+                refreshAll();
+            }
+        }
+        
+        function stopAndReset() {
+            isSwinging = false;
+            angle = 0;
+            angularVel = 0;
+            refreshAll();
+        }
+        
+        function setShortPendulum() {
+            document.getElementById('lengthSlider').value = 30;
+            onLengthChange();
+            if (!isSwinging) refreshAll();
+            else {
+                // 如果正在摆动，摆长改变运动依然连续，但为了演示效果可保留摆动
+                refreshAll();
+            }
+        }
+        
+        function setMidPendulum() {
+            document.getElementById('lengthSlider').value = 100;
+            onLengthChange();
+            if (!isSwinging) refreshAll();
+            else refreshAll();
+        }
+        
+        function setLongPendulum() {
+            document.getElementById('lengthSlider').value = 170;
+            onLengthChange();
+            refreshAll();
+        }
+        
+        // ========== 6. 动画循环 (物理积分+重绘) ==========
+        function startAnimationLoop() {
+            if (animationId) return;
+            animationId = true;
+            lastTimestamp = 0;
+            function animate(now) {
+                if (!animationId) return;
+                requestAnimationFrame(animate);
+                if (lastTimestamp === 0) {
+                    lastTimestamp = now;
+                    drawPendulum();
+                    return;
+                }
+                let dt = Math.min(0.033, (now - lastTimestamp) / 1000);
+                if (dt > 0.001) {
+                    updatePendulumMotion(dt);
+                }
+                lastTimestamp = now;
+                drawPendulum();
+            }
+            requestAnimationFrame(animate);
+        }
+        
+        // ========== 7. 事件绑定与初始化 ==========
+        function bindEvents() {
+            const lengthSlider = document.getElementById('lengthSlider');
+            const massSlider = document.getElementById('massSlider');
+            const swingBtn = document.getElementById('swingBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const shortBtn = document.getElementById('shortPendulumBtn');
+            const midBtn = document.getElementById('midPendulumBtn');
+            const longBtn = document.getElementById('longPendulumBtn');
+            
+            if (lengthSlider) lengthSlider.addEventListener('input', onLengthChange);
+            if (massSlider) massSlider.addEventListener('input', onMassChange);
+            if (swingBtn) swingBtn.addEventListener('click', startSwing);
+            if (stopBtn) stopBtn.addEventListener('click', stopAndReset);
+            if (shortBtn) shortBtn.addEventListener('click', setShortPendulum);
+            if (midBtn) midBtn.addEventListener('click', setMidPendulum);
+            if (longBtn) longBtn.addEventListener('click', setLongPendulum);
+        }
+        
+        // 初始化所有数值及周期显示
+        function init() {
+            bindEvents();
+            // 从滑块同步初始值
+            let initLength = parseFloat(document.getElementById('lengthSlider').value);
+            if (!isNaN(initLength)) lengthCm = initLength;
+            let initMass = parseInt(document.getElementById('massSlider').value);
+            if (!isNaN(initMass)) mass = initMass;
+            document.getElementById('lengthValue').innerText = lengthCm.toFixed(1) + " cm";
+            document.getElementById('massValue').innerText = mass + " g";
+            // 第一次更新周期
+            currentTheoreticalPeriod = computePeriodFromLength(lengthCm);
+            updatePeriodAndUI();
+            drawPendulum();
+            startAnimationLoop();
+        }
+        
+        init();
+    })();
+</script>
+</body>
+</html>

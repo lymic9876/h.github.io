@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>地球板块运动 · 地形演变虚拟仿真</title>
+    <style>
+        * {
+            user-select: none;
+        }
+        body {
+            background: #1a2a32;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+        .experiment-card {
+            background: #2d3e42;
+            border-radius: 2rem;
+            padding: 1.5rem;
+            box-shadow: 0 20px 35px -10px rgba(0,0,0,0.4);
+            max-width: 900px;
+            width: 100%;
+        }
+        h2 {
+            color: white;
+            margin: 0 0 0.25rem 0;
+            font-size: 1.5rem;
+            text-align: center;
+        }
+        .subtitle {
+            color: #b0c4b1;
+            text-align: center;
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+        }
+        canvas {
+            background: #cfe0cf;
+            border-radius: 1.5rem;
+            display: block;
+            margin: 0 auto;
+            width: 100%;
+            height: auto;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+            cursor: pointer;
+        }
+        .control-panel {
+            background: #1e2f2f;
+            border-radius: 2rem;
+            padding: 1rem;
+            margin-top: 1rem;
+        }
+        .slider-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+            margin-bottom: 1rem;
+        }
+        .slider-label {
+            color: #f5e7c8;
+            font-weight: bold;
+            min-width: 110px;
+        }
+        input[type="range"] {
+            flex: 1;
+            min-width: 150px;
+            cursor: pointer;
+            height: 5px;
+            border-radius: 5px;
+            background: #4a6a5e;
+        }
+        .value-display {
+            background: #0f1f1f;
+            color: #facc15;
+            padding: 0.2rem 0.8rem;
+            border-radius: 2rem;
+            font-family: monospace;
+            min-width: 50px;
+            text-align: center;
+        }
+        button {
+            background: #e67e22;
+            border: none;
+            padding: 0.5rem 1.5rem;
+            border-radius: 2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.1s;
+            font-size: 0.9rem;
+        }
+        button:hover {
+            background: #f39c12;
+            transform: scale(0.97);
+        }
+        .info-box {
+            background: #000000aa;
+            color: #ffdd99;
+            border-radius: 1.5rem;
+            padding: 0.7rem;
+            margin-top: 1rem;
+            text-align: center;
+            font-size: 0.85rem;
+        }
+        .flex-buttons {
+            display: flex;
+            gap: 0.8rem;
+            justify-content: center;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+<div class="experiment-card">
+    <h2>🌍 板块运动 · 地形演变虚拟仿真</h2>
+    <div class="subtitle">板块挤压 → 山脉隆起 &nbsp;&nbsp;|&nbsp;&nbsp; 板块拉张 → 裂谷/盆地</div>
+    
+    <canvas id="terrainCanvas" width="800" height="360" style="width:100%; aspect-ratio:800/360"></canvas>
+    
+    <div class="control-panel">
+        <div class="slider-group">
+            <span class="slider-label">📌 板块运动强度</span>
+            <input type="range" id="strengthSlider" min="0" max="100" value="50">
+            <span id="strengthValue" class="value-display">50%</span>
+        </div>
+        
+        <div class="slider-group">
+            <span class="slider-label">⚡ 挤压 ← → 拉张</span>
+            <input type="range" id="typeSlider" min="-100" max="100" value="45">
+            <span id="typeValue" class="value-display">挤压 45%</span>
+        </div>
+        
+        <div class="flex-buttons">
+            <button id="resetBtn">⟳ 重置地形</button>
+            <button id="mountainBtn">🏔️ 快速造山</button>
+            <button id="riftBtn">🕳️ 快速裂谷</button>
+        </div>
+    </div>
+    
+    <div class="info-box" id="infoText">
+        💡 板块挤压 → 山脉隆起 &nbsp;&nbsp;|&nbsp;&nbsp; 板块拉张 → 裂谷/低地
+    </div>
+</div>
+
+<script>
+    // ========== 1. 获取画布 ==========
+    const canvas = document.getElementById('terrainCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 800;
+    canvas.height = 360;
+    
+    // ========== 2. 地形数据 ==========
+    // 80个点，构成一条地形线
+    const POINTS = 80;
+    let terrainY = new Array(POINTS);      // 每个点的Y坐标
+    let originalBaseY = 240;               // 基准高度
+    
+    // 板块运动参数
+    let strength = 50;      // 0-100  运动剧烈程度
+    let type = 45;          // -100(拉张) 到 +100(挤压)
+    
+    // ========== 3. 核心算法：根据板块运动计算地形 ==========
+    function computeTerrain() {
+        // 强度因子 (0~1)
+        let intensity = strength / 100;
+        // 挤压/拉张因子: -1(强烈拉张) 到 +1(强烈挤压)
+        let convergeFactor = type / 100;
+        
+        for (let i = 0; i < POINTS; i++) {
+            // x 位置比例 0~1 (从左到右)
+            let t = i / (POINTS - 1);
+            
+            // 基础起伏：正弦波模拟原始地形
+            let baseWave = Math.sin(t * Math.PI * 2) * 8;
+            baseWave += Math.sin(t * Math.PI * 4) * 4;
+            
+            // ------- 板块挤压效果：中间隆起形成山脉 -------
+            let squeezeEffect = 0;
+            if (convergeFactor > 0) {
+                // 挤压越强，中间越高 (山脉)
+                let mountainShape = Math.sin(t * Math.PI);  // 0~1 中间高两边低
+                squeezeEffect = mountainShape * convergeFactor * intensity * 65;
+            }
+            
+            // ------- 板块拉张效果：中间下沉形成裂谷 -------
+            let riftEffect = 0;
+            if (convergeFactor < 0) {
+                let absDivergence = -convergeFactor;  // 0~1
+                let riftShape = Math.sin(t * Math.PI); // 中间低两边高
+                riftEffect = -riftShape * absDivergence * intensity * 55;
+            }
+            
+            // 总偏移 = 基础波浪 + 构造作用
+            let offsetY = baseWave + squeezeEffect + riftEffect;
+            
+            // 限制地形不要太夸张（最低下沉50，最高隆起70）
+            offsetY = Math.min(70, Math.max(-50, offsetY));
+            
+            terrainY[i] = originalBaseY + offsetY;
+        }
+    }
+    
+    // ========== 4. 绘制地形 + 板块示意 ==========
+    function drawTerrain() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // 天空/地面背景
+        ctx.fillStyle = "#b9cfb4";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        // 绘制地形填充（山体）
+        ctx.beginPath();
+        let stepX = canvas.width / (POINTS - 1);
+        for (let i = 0; i < POINTS; i++) {
+            let x = i * stepX;
+            let y = terrainY[i];
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        // 填充到画布底部
+        ctx.lineTo(canvas.width, canvas.height);
+        ctx.lineTo(0, canvas.height);
+        ctx.closePath();
+        
+        // 山体渐变填充
+        let gradient = ctx.createLinearGradient(0, originalBaseY - 40, 0, canvas.height);
+        gradient.addColorStop(0, "#7c5e3a");
+        gradient.addColorStop(1, "#4a6a3b");
+        ctx.fillStyle = gradient;
+        ctx.fill();
+        
+        // 绘制地形轮廓线
+        ctx.beginPath();
+        for (let i = 0; i < POINTS; i++) {
+            let x = i * stepX;
+            let y = terrainY[i];
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = "#5c3e1a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        
+        // 绘制积雪/高亮点（海拔较高处）
+        for (let i = 0; i < POINTS; i++) {
+            let x = i * stepX;
+            let y = terrainY[i];
+            if (y < originalBaseY - 12) {
+                ctx.fillStyle = "#e8eef2";
+                ctx.beginPath();
+                ctx.rect(x - 3, y - 3, 5, 5);
+                ctx.fill();
+            }
+        }
+        
+        // ----- 板块箭头示意（挤压/拉张方向）-----
+        let convergeFactor = type / 100;
+        let arrowY = originalBaseY + 40;
+        ctx.fillStyle = "#fff5cc";
+        ctx.font = "bold 14px 'Segoe UI'";
+        ctx.shadowBlur = 0;
+        
+        if (convergeFactor > 0.1) {
+            // 挤压 → 两个箭头相对
+            ctx.fillText("→", canvas.width/2 - 50, arrowY);
+            ctx.fillText("←", canvas.width/2 + 40, arrowY);
+            ctx.fillStyle = "#ffaa66";
+            ctx.fillText("💥 板块挤压 → 山脉隆起", canvas.width/2 - 100, arrowY - 15);
+        } else if (convergeFactor < -0.1) {
+            // 拉张 → 两个箭头相背
+            ctx.fillText("←", canvas.width/2 - 50, arrowY);
+            ctx.fillText("→", canvas.width/2 + 40, arrowY);
+            ctx.fillStyle = "#88aaff";
+            ctx.fillText("🕳️ 板块拉张 → 裂谷/盆地", canvas.width/2 - 100, arrowY - 15);
+        } else {
+            ctx.fillStyle = "#aaccaa";
+            ctx.fillText("⏸️ 板块稳定", canvas.width/2 - 50, arrowY);
+        }
+        
+        // 标注山脉或裂谷
+        let maxHeight = Math.min(...terrainY);
+        let minHeight = Math.max(...terrainY);
+        if (maxHeight < originalBaseY - 20) {
+            ctx.fillStyle = "#ffdd99";
+            ctx.font = "italic 12px";
+            ctx.fillText("🏔️ 造山带 (山脉隆起)", canvas.width/2 - 70, originalBaseY - 45);
+        } else if (minHeight > originalBaseY + 25) {
+            ctx.fillStyle = "#99ccff";
+            ctx.fillText("🕳️ 裂谷/低地 (地堑)", canvas.width/2 - 70, originalBaseY + 55);
+        }
+    }
+    
+    // ========== 5. 更新UI和地形 ==========
+    function updateSimulation() {
+        // 读取滑块值
+        strength = parseInt(document.getElementById('strengthSlider').value);
+        type = parseInt(document.getElementById('typeSlider').value);
+        
+        // 更新显示数值
+        document.getElementById('strengthValue').innerText = strength + "%";
+        let typeText = "";
+        if (type > 20) typeText = `挤压 ${type}%`;
+        else if (type < -20) typeText = `拉张 ${Math.abs(type)}%`;
+        else typeText = "稳定期";
+        document.getElementById('typeValue').innerText = typeText;
+        
+        // 科学解说更新
+        let infoDiv = document.getElementById('infoText');
+        if (type > 30) {
+            infoDiv.innerHTML = "🏔️ 板块强烈挤压 → 地壳抬升，山脉形成！ 对应教材《地球表面的变化》第5-6课 (风与水的作用塑造山脉)";
+        } else if (type < -30) {
+            infoDiv.innerHTML = "🕳️ 板块拉张 → 地壳断裂，裂谷/盆地出现。 类似东非大裂谷的形成过程。";
+        } else {
+            infoDiv.innerHTML = "🌿 板块运动平缓，地形稳定。 调节【挤压/拉张】滑块，观察山脉与裂谷的演变！";
+        }
+        
+        // 重新计算地形并绘制
+        computeTerrain();
+        drawTerrain();
+    }
+    
+    // ========== 6. 预设场景 ==========
+    function setMountainPreset() {
+        document.getElementById('strengthSlider').value = 85;
+        document.getElementById('typeSlider').value = 80;
+        updateSimulation();
+    }
+    
+    function setRiftPreset() {
+        document.getElementById('strengthSlider').value = 80;
+        document.getElementById('typeSlider').value = -75;
+        updateSimulation();
+    }
+    
+    function resetTerrain() {
+        document.getElementById('strengthSlider').value = 30;
+        document.getElementById('typeSlider').value = 10;
+        updateSimulation();
+    }
+    
+    // ========== 7. 绑定事件与初始化 ==========
+    document.getElementById('strengthSlider').addEventListener('input', updateSimulation);
+    document.getElementById('typeSlider').addEventListener('input', updateSimulation);
+    document.getElementById('resetBtn').addEventListener('click', resetTerrain);
+    document.getElementById('mountainBtn').addEventListener('click', setMountainPreset);
+    document.getElementById('riftBtn').addEventListener('click', setRiftPreset);
+    
+    // 初始化地形
+    updateSimulation();
+</script>
+</body>
+</html>
